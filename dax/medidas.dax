@@ -1,0 +1,206 @@
+// Medidas DAX do Dashboard de Vendas (tabela Medidas)
+
+// ===== Base =====
+
+[Faturamento Total] =
+SUMX(
+    fVendas,
+    fVendas[Qtd Vendida]*RELATED(dProdutos[Preço Unitario])
+)
+
+[Lucro Total] =
+SUMX(
+    fVendas,
+    (fVendas[Qtd Vendida]*RELATED(dProdutos[Preço Unitario]))*0.9-
+    fVendas[Qtd Vendida]*RELATED(dProdutos[Custo Unitario])
+)
+
+[% Margem de Lucro] =
+[Lucro Total]/[Faturamento Total]
+
+[Total Vendas] =
+SUM(fVendas[Qtd Vendida])
+
+// ===== Canal e devoluções =====
+
+[Vendas Online] =
+CALCULATE(
+    [Total Vendas],
+    dLojas[Tipo]="Online"
+)
+
+[% Vendas Online] =
+DIVIDE([Vendas Online], [Total Vendas], "Sem vendas")
+
+[Total Devoluções] =
+SUM('fDevoluções'[Qtd Devolvida])
+
+[% Devoluções] =
+[Total Devoluções]/[Total Vendas]
+
+[Prejuízo Devoluções] =
+SUMX(
+    'fDevoluções',
+    'fDevoluções'[Qtd Devolvida]*RELATED(dProdutos[Preço Unitario])
+)
+
+[Faturamento Perdido] =
+SUMX(
+    'fDevoluções',
+    'fDevoluções'[Qtd Devolvida]*RELATED(dProdutos[Preço Unitario])
+    )
+
+[% Fat Perdido] =
+[Faturamento Perdido]/ [Faturamento Total]
+
+// ===== Inteligência de tempo =====
+
+[Faturamento YTD] =
+CALCULATE([Faturamento Total],
+DATESYTD(dCalendario[Datas]))
+
+[Faturamento YTD 2] =
+TOTALYTD([Faturamento Total], dCalendario[Datas])
+
+[Faturamento MTD] =
+TOTALMTD([Faturamento Total],dCalendario[Datas])
+
+[Faturamento QTD] =
+TOTALQTD([Faturamento Total], dCalendario[Datas])
+
+[Faturamento Mês Anterior] =
+CALCULATE(
+    [Faturamento Total],
+    DATEADD(dCalendario[Datas],-1,MONTH)
+)
+
+[% Crescimento MoM] =
+DIVIDE([Faturamento Total]-[Faturamento Mês Anterior],[Faturamento Mês Anterior],"Sem Histórico")
+
+[Faturamento Ano Anterior] =
+CALCULATE(
+    [Faturamento Total],
+    DATEADD(dCalendario[Datas],-12,MONTH)
+)
+
+[Faturamento LY] =
+var vFatLY = CALCULATE(
+    [Faturamento Total],
+    DATEADD(
+        dCalendario[Datas],
+        -1,
+        YEAR
+    )
+)
+
+RETURN 
+IF(
+    HASONEVALUE(dCalendario[Ano]), 
+    vFatLY)
+
+[% Crescimento Faturamento YoY] =
+var vFat_ano_anterior = CALCULATE(
+    [Faturamento Total],
+    DATEADD(dCalendario[Datas],-12,MONTH)
+)
+
+var vCrescimento = DIVIDE([Faturamento Total]-vFat_ano_anterior,vFat_ano_anterior)
+return 
+IF(HASONEVALUE(dCalendario[Ano])&&vCrescimento<>BLANK(),
+vCrescimento, "N/A"
+)
+
+[% Crescimento Lucro YoY] =
+var VLucro_Ano_Anterior = CALCULATE(
+    [Lucro Total],
+    DATEADD(dCalendario[Datas],-12,MONTH)
+)
+
+var vCrescimento = DIVIDE([Lucro Total]-VLucro_Ano_Anterior,VLucro_Ano_Anterior)
+return 
+IF(HASONEVALUE(dCalendario[Ano])&&vCrescimento<>BLANK(),
+vCrescimento,
+"N/A"
+)
+
+[% Crescimento Vendas YoY] =
+var vVendas_Ano_Anterior = CALCULATE(
+    [Total Vendas],
+    DATEADD(dCalendario[Datas],-12,MONTH)
+)
+
+var vCrescimento = DIVIDE([Total Vendas]-vVendas_Ano_Anterior,vVendas_Ano_Anterior)
+return 
+IF(HASONEVALUE(dCalendario[Ano])&&vCrescimento<>BLANK(),
+vCrescimento,
+"N/A"
+)
+
+[Faturamento YTD LY] =
+CALCULATE(
+    [Faturamento YTD],
+    DATEADD(dCalendario[Datas],-12, MONTH)
+)
+
+[% Crescimento YoY YTD] =
+IF(HASONEVALUE(dCalendario[Inicio do Mês]),
+DIVIDE(
+    [Faturamento YTD]-[Faturamento YTD LY],
+    [Faturamento YTD LY]
+))
+
+// ===== Ranking (TOPN) =====
+
+[Produto Mais Vendido] =
+CALCULATE(
+    MAX(dProdutos[Nome Produto]),
+    TOPN(
+        1,
+        ALL(dProdutos[Nome Produto]), 
+        [Total Vendas]
+        )
+)
+
+[Qtd Vendida (TOP 1 Produto)] =
+CALCULATE(
+    [Total Vendas],
+    TOPN(
+        1, 
+        ALL(dProdutos[Nome Produto]),
+        [Total Vendas]
+        )
+)
+
+[% das Vendas (Top 1 Produto)] =
+[Qtd Vendida (TOP 1 Produto)] / [Total Vendas]
+
+[Loja Mais Vendida] =
+CALCULATE(
+    MAX(dLojas[Nome da Loja]),
+    TOPN(
+        1,
+        ALL(dLojas[Nome da Loja]), 
+        [Total Vendas]
+        )
+)
+
+[Qtd Vendida (TOP 1 Loja)] =
+CALCULATE(
+    [Total Vendas],
+    TOPN(
+        1, 
+        ALL(dLojas[Nome da Loja]),
+        [Total Vendas]
+        )
+)
+
+[% das Vendas (Top 1 Loja)] =
+[Qtd Vendida (TOP 1 Loja)] / [Total Vendas]
+
+// ===== Textos dinâmicos =====
+
+[Mês Selecionado] =
+SELECTEDVALUE(dCalendario[Inicio do Mês], "Selecione um Mês")
+
+[Categoria Selecionada] =
+SELECTEDVALUE(dProdutos[Tipo do Produto],"Selecione uma Categoria")

@@ -1,0 +1,51 @@
+// Colunas calculadas
+
+fVendas[Tipo do Pedido] =
+IF(fVendas[Qtd Vendida]=1,"Pedido Único","Pedido Múltiplo")
+
+dClientes[Faixa Etaria] =
+SWITCH(TRUE(),
+dClientes[Idade]<=19, "Jovem",
+dClientes[Idade]<=59, "Adulto",
+"Sênior"
+)
+
+dClientes[Numeração Faixa Etária] =
+SWITCH(TRUE(),
+dClientes[Idade]<=19, 1,
+dClientes[Idade]<=59, 2,
+3
+)
+
+dClientes[Desconto] =
+SWITCH(dClientes[Nivel Escolar],
+"Pós Graduação", 0.2,
+"Superior Completo", 0.1,
+"Superior Incompleto", 0.05,
+0
+)
+
+dCalendario[Ano] =
+dCalendario[Datas].[Ano]
+
+dCalendario[Num Mês] =
+dCalendario[Datas].[MonthNo]
+
+dCalendario[Mês] =
+dCalendario[Datas].[Mês]
+
+dCalendario[Inicio do Mês] =
+STARTOFMONTH(dCalendario[Datas])
+
+dCalendario[Trimestre] =
+dCalendario[Datas].[QuarterNo]
+
+dCalendario[Nome Trimestre] =
+dCalendario[Datas].[Trimestre]
+
+dCalendario[Data Vigente?] =
+IF(
+    dCalendario[Datas]<=MAX(fVendas[Data da Venda]),
+    "Sim",
+    "Não"
+)

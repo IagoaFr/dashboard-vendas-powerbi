@@ -1,0 +1,13 @@
+// Tabelas calculadas
+
+dCalendario =
+CALENDAR(
+    DATE(YEAR(MIN(fVendas[Data da Venda])), 1, 1),
+    DATE(YEAR(MAX(fVendas[Data da Venda])), 12, 31)
+)
+
+Parâmetro =
+{
+    ("Faturamento Total", NAMEOF('Medidas'[Faturamento Total]), 0),
+    ("Total Vendas", NAMEOF('Medidas'[Total Vendas]), 1)
+}
