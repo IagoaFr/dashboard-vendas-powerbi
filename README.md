@@ -1,82 +1,150 @@
-# Dashboard de Vendas · Power BI
+# Vendas e Devoluções de um Varejo Global de Eletrônicos · Power BI
 
-Relatório executivo de vendas construído no **Power BI Desktop** e publicado no Power BI Service. Os dados vêm de planilhas Excel, tratadas no **Power Query**, organizadas em um **modelo estrela** e analisadas com **DAX**.
+Relatório executivo construído no **Power BI Desktop** e publicado no Power BI Service: Power Query para tratar 8 planilhas Excel, **modelo estrela** e **DAX** para KPIs, inteligência de tempo e devoluções.
 
-**[▶ Abrir o relatório interativo](https://app.powerbi.com/view?r=eyJrIjoiYTM4NjI2MGMtYzNhYy00ODZhLWE1NmEtODhjOWI2MzU3Y2UxIiwidCI6IjJjY2NjNTE4LWUxNjUtNDE0NC1hYWQ0LTRlNWMxZjYwMjJlMiJ9)** · [Portfólio](https://iagoafr.github.io)
+**[▶ Abrir o relatório interativo](https://app.powerbi.com/view?r=eyJrIjoiYTM4NjI2MGMtYzNhYy00ODZhLWE1NmEtODhjOWI2MzU3Y2UxIiwidCI6IjJjY2NjNTE4LWUxNjUtNDE0NC1hYWQ0LTRlNWMxZjYwMjJlMiJ9)** · [Portfólio](https://iagoafr.github.io) · [LinkedIn](https://www.linkedin.com/in/iagoafranca)
 
 ![Página Análise Vendas](img/02-geral.jpg)
 
-## O relatório
+## Resumo executivo
 
-| Página | O que mostra |
+**Problema de negócio.** A gestão de uma rede de lojas físicas e online, presente em quatro continentes, precisava acompanhar em um só lugar o crescimento de vendas por ano, região, canal e produto, e entender **quanto do faturamento se perde com devoluções**. Os dados estavam espalhados em 8 planilhas Excel.
+
+**Principais descobertas** (números do próprio dashboard)
+
+- **Crescimento forte em 2021:** faturamento de **US$ 5,98 milhões**, **174% acima de 2020**, com margem de **64,7%**. O salto começa em julho de 2021, quando o faturamento mensal passa a crescer mês a mês.
+- **Concentração:** notebooks lideram o faturamento de 2021 (US$ 3,04 milhões, cerca de metade do total). A América do Norte responde por **61%** das vendas, e o canal online por **17%** dos itens vendidos.
+- **Devoluções:** **2,17%** dos itens voltam, o que equivale a **US$ 433 mil** de faturamento perdido (**2,84%** do total). A marca **Vaio** tem a maior taxa, **8,33%**, quase quatro vezes a média.
+
+**Recomendações de ação** (leitura dos dados, para a gestão avaliar)
+
+1. Revisar com o fornecedor a qualidade dos produtos Vaio, que puxam a taxa de devolução para cima.
+2. Proteger a disponibilidade de notebooks e celulares, que sustentam a maior parte do faturamento.
+3. Tratar o canal online, hoje com cerca de 17% das vendas, como frente de crescimento fora da América do Norte.
+
+## Contexto e origem dos dados
+
+| | |
 |---|---|
-| **Capa** | Entrada com navegação para o dashboard |
-| **Análise Vendas** | Faturamento, lucro, vendas e margem com variação contra o ano anterior; faturamento mensal atual x ano anterior; mix loja física x online; ranking por tipo de produto; matriz por continente e país |
-| **Análise** | Árvore de decomposição (marca → tipo → produto) com parâmetro para trocar entre faturamento e vendas; textos dinâmicos com o produto e a loja que mais vendem; letreiro com o crescimento mês a mês por categoria |
-| **Devoluções** | Faturamento perdido, total e % de devoluções, evolução mensal e % de devolução por marca |
-| **Tooltips** | Páginas de dica de ferramenta para vendas e devoluções |
+| **Fonte** | Base de estudo do curso **Power BI Impressionador (Hashtag Treinamentos)** |
+| **Período** | Janeiro de 2020 a junho de 2022 |
+| **Volume** | Cerca de 56 mil linhas de venda, 1,8 mil devoluções, 293 produtos, 306 lojas e 18 mil clientes |
+| **Arquivos** | Base Vendas 2020, 2021 e 2022 · Base Devoluções · Cadastros de Produtos, Lojas, Localidades e Clientes |
 
-As páginas têm filtros (ano, data, país e continente) e navegação por botões entre elas.
+**Conformidade e LGPD:** a base é fictícia e de uso educacional. As planilhas e o arquivo `.pbix` não estão neste repositório porque trazem nomes, e-mails e documentos de cadastro. Remover essas colunas do modelo está nos próximos passos.
+
+### Dicionário de dados resumido
+
+| Tabela | Campos principais | Observação |
+|---|---|---|
+| `fVendas` | Data da Venda, Ordem de Compra, SKU, ID Cliente, ID Loja, Qtd Vendida | uma linha por item vendido |
+| `fDevoluções` | Data Devolução, SKU, ID Loja, Qtd Devolvida, Motivo | uma linha por devolução |
+| `dProdutos` | SKU, Nome, Cor, Marca, Tipo do Produto, Preço Unitário, Custo Unitário, Ticket do Produto | Ticket: baixo até US$ 500, médio até US$ 2.000, alto acima |
+| `dLojas` | ID Loja, Nome da Loja, Gerente, Tipo (Física/Online), País, Continente | país e continente vêm do cadastro de localidades |
+| `dClientes` | ID Cliente, Gênero, Estado Civil, Nível Escolar, Nº Filhos, Idade, Faixa Etária | idade calculada a partir da data de nascimento |
+| `dCalendario` | Datas, Ano, Mês, Trimestre, Início do Mês, Data Vigente? | tabela calculada em DAX |
+
+**Medidas principais:** Faturamento Total, Lucro Total, % Margem de Lucro, Total Vendas, % Vendas Online, Total Devoluções, % Devoluções, Faturamento Perdido e as variações contra o ano anterior.
+
+## Etapas técnicas
+
+### 1. Limpeza e tratamento (Power Query)
+
+O código M completo está em [`power-query/`](power-query).
+
+- **Consolidação automática:** `fVendas` lê a pasta inteira (`Folder.Files`) e junta todos os arquivos que começam com "Base Vendas". Um ano novo entra só salvando a planilha na pasta.
+- **Cabeçalho deslocado e linhas vazias:** em `dClientes`, colunas vazias são removidas, linhas em branco descartadas e o cabeçalho promovido.
+- **Tipos de dados:** datas, inteiros e textos definidos em cada consulta. Preço e custo são corrigidos (divididos por 100) para os valores em dólar.
+- **Padronização:** M/F viram Masculino/Feminino, nome e sobrenome são unidos, o nome do gerente é reorganizado e o produto é separado em nome e cor.
+- **Enriquecimento:** idade calculada, faixa de ticket do produto, país e continente da loja e imagem por tipo de produto.
+
+**Premissas adotadas**
+
+- **Lucro:** o lucro considera uma dedução de 10% sobre o faturamento antes do custo do produto (`Faturamento × 0,9 − Custo`).
+- **Comparações:** comparações com o ano anterior só aparecem com um único ano selecionado. Meses futuros sem venda são excluídos pela coluna "Data Vigente?".
+- **Continente:** "Oceania" é exibido como "Austrália", como na visão do negócio.
+
+### 2. Modelagem de dados
+
+![Modelo estrela](img/modelo-estrela.png)
+
+- **Esquema estrela:** duas tabelas fato (`fVendas` e `fDevoluções`) e quatro dimensões.
+- **Relacionamentos:** todos de **um para muitos**, com filtro em **direção única** (da dimensão para a fato). Assim o comportamento dos filtros fica previsível e não há ambiguidade entre as duas fatos.
+- **Dimensões compartilhadas:** `dCalendario`, `dProdutos` e `dLojas` filtram vendas e devoluções ao mesmo tempo, o que permite medidas como % Devoluções.
+- **Calendário próprio:** a `dCalendario` é gerada em DAX a partir das datas de venda e é a base da inteligência de tempo.
+
+### 3. Cálculos e regras de negócio (DAX)
+
+As 32 medidas estão em [`dax/medidas.dax`](dax/medidas.dax). Alguns exemplos:
+
+```dax
+// Faturamento: o preço fica na dimensão, então SUMX percorre cada venda e busca o preço com RELATED
+Faturamento Total =
+SUMX ( fVendas, fVendas[Qtd Vendida] * RELATED ( dProdutos[Preço Unitario] ) )
+
+// Lucro com a regra de negócio de 10% de dedução sobre o faturamento
+Lucro Total =
+SUMX (
+    fVendas,
+    ( fVendas[Qtd Vendida] * RELATED ( dProdutos[Preço Unitario] ) ) * 0.9
+        - fVendas[Qtd Vendida] * RELATED ( dProdutos[Custo Unitario] )
+)
+
+// Crescimento contra o ano anterior: só faz sentido com um ano no filtro
+% Crescimento Faturamento YoY =
+VAR vFat_ano_anterior =
+    CALCULATE ( [Faturamento Total], DATEADD ( dCalendario[Datas], -12, MONTH ) )
+VAR vCrescimento =
+    DIVIDE ( [Faturamento Total] - vFat_ano_anterior, vFat_ano_anterior )
+RETURN
+    IF ( HASONEVALUE ( dCalendario[Ano] ) && vCrescimento <> BLANK (), vCrescimento, "N/A" )
+
+// Devoluções: as duas fatos se cruzam pelas dimensões compartilhadas
+% Devoluções = [Total Devoluções] / [Total Vendas]
+```
+
+Também há medidas de YTD, MTD, QTD, mês anterior, `TOPN` para o produto e a loja campeões e um **parâmetro de campo** que troca a métrica da árvore de decomposição entre faturamento e vendas.
+
+## Visualização: guia de leitura
+
+| Página | O que responde |
+|---|---|
+| **Capa** | Entrada do relatório, com navegação para o dashboard |
+| **Análise Vendas** | Como foi o ano? KPIs no topo (faturamento, lucro, vendas e margem com variação contra o ano anterior), evolução mensal contra o ano anterior, mix física x online, ranking por tipo de produto e matriz por continente e país |
+| **Análise** | O que puxa o resultado? Árvore de decomposição por marca, tipo e produto, textos dinâmicos com o produto e a loja campeões e letreiro com o crescimento mês a mês por categoria |
+| **Devoluções** | Quanto se perde e onde? Faturamento perdido, % de devoluções, evolução mensal e taxa por marca |
+| **Tooltips** | Detalhes ao passar o mouse nos gráficos de vendas e devoluções |
+
+Filtros de ano, data, país e continente e navegação por botões entre as páginas.
 
 | Capa | Análise | Devoluções |
 |---|---|---|
 | ![](img/01-capa.jpg) | ![](img/03-analise.jpg) | ![](img/04-devolucoes.jpg) |
 
-## Modelo de dados
+## Limitações e próximos passos
 
-Modelo estrela com duas tabelas fato e quatro dimensões:
+**O que falta na base**
 
-```mermaid
-erDiagram
-    dCalendario ||--o{ fVendas : "Datas → Data da Venda"
-    dCalendario ||--o{ fDevolucoes : "Datas → Data Devolução"
-    dProdutos ||--o{ fVendas : SKU
-    dProdutos ||--o{ fDevolucoes : SKU
-    dLojas ||--o{ fVendas : "ID Loja"
-    dLojas ||--o{ fDevolucoes : "ID Loja"
-    dClientes ||--o{ fVendas : "ID Cliente"
-```
+- Não há custo de frete, logística ou marketing, então o lucro é aproximado pela regra de 10% de dedução.
+- Não há metas, o que impede a comparação de meta x realizado.
+- 2022 tem dados só até junho, então a comparação anual de 2022 é parcial.
 
-| Tabela | Origem | Conteúdo |
-|---|---|---|
-| `fVendas` | Base Vendas 2020, 2021 e 2022 | data, pedido, produto, cliente, loja e quantidade |
-| `fDevoluções` | Base Devoluções | data, loja, produto, quantidade e motivo |
-| `dProdutos` | Cadastro Produtos + Imagens | nome, cor, marca, tipo, preço, custo, faixa de ticket e imagem |
-| `dLojas` | Cadastro Lojas + Localidades | loja, gerente, colaboradores, tipo, país e continente |
-| `dClientes` | Cadastro Clientes | nome, gênero, escolaridade, estado civil, filhos e idade |
-| `dCalendario` | Tabela calculada em DAX | datas do primeiro ao último ano de vendas, mês, trimestre e início do mês |
+**Evoluções planejadas**
 
-## Power Query
-
-O código M de cada consulta está em [`power-query/`](power-query). Destaques:
-
-- **Consolidação de planilhas:** `fVendas` lê a pasta inteira (`Folder.Files`) e combina todos os arquivos que começam com "Base Vendas". Um ano novo entra no relatório só salvando a planilha na pasta.
-- **Parâmetro de caminho:** a pasta de origem fica no parâmetro `Caminho`, usado pelas consultas.
-- **dClientes:** remove colunas e linhas vazias, promove o cabeçalho, troca M/F por Masculino/Feminino, junta nome e sobrenome e calcula a idade.
-- **dProdutos:** corrige preço e custo, separa nome e cor do produto, cria a faixa de ticket (baixo, médio, alto) e traz a imagem do tipo de produto.
-- **dLojas:** extrai o nome da loja, reorganiza o nome do gerente e traz país e continente do cadastro de localidades.
-
-## DAX
-
-As medidas estão em [`dax/medidas.dax`](dax/medidas.dax), as colunas calculadas em [`dax/colunas-calculadas.dax`](dax/colunas-calculadas.dax) e as tabelas calculadas em [`dax/tabelas-calculadas.dax`](dax/tabelas-calculadas.dax).
-
-- **Base:** faturamento e lucro com `SUMX` + `RELATED`. O lucro considera 10% de dedução sobre o faturamento antes do custo.
-- **Inteligência de tempo:** YTD, MTD, QTD, mês anterior, ano anterior e crescimento MoM e YoY com `DATEADD`, `DATESYTD` e `TOTALYTD`. As medidas de crescimento mostram "N/A" quando não há um único ano selecionado (`HASONEVALUE`).
-- **Ranking:** produto e loja que mais vendem com `TOPN`, usados nos textos dinâmicos.
-- **Devoluções:** total, % de devolução e faturamento perdido.
-- **Calendário:** `dCalendario` criada com `CALENDAR` a partir das datas de venda, com a coluna "Data Vigente?" para não comparar meses sem dados.
-- **Parâmetro de campo:** permite trocar a métrica da árvore de decomposição entre faturamento e vendas.
-
-## Próximas melhorias
-
-- Usar o parâmetro `Caminho` também em `fDevoluções` e em `Imagens`, que hoje têm o caminho completo escrito na consulta
-- Desativar a opção de data/hora automática, já que o modelo tem a própria `dCalendario`
+- Segurança em nível de linha (RLS) por continente ou gerente de loja
 - Remover do modelo as colunas pessoais de clientes e gerentes que não são usadas nos visuais
+- Usar o parâmetro `Caminho` também em `fDevoluções` e `Imagens`, hoje com caminho fixo
+- Desativar a data/hora automática, já que o modelo tem a própria `dCalendario`
 - Habilitar o visual de mapa na página de devoluções
 
-## Sobre os dados
+## Estrutura do repositório
 
-Base do curso **Power BI Impressionador (Hashtag Treinamentos)**. As planilhas e o arquivo `.pbix` não estão no repositório por conterem dados de cadastro.
+```
+├── README.md
+├── power-query/   # código M de cada consulta
+├── dax/           # medidas, colunas e tabelas calculadas
+└── img/           # telas do relatório e diagrama do modelo
+```
 
 ---
 
